@@ -1,0 +1,46 @@
+services:
+
+  # ---- PostgreSQL database --------------------------------------------------
+  db:
+    image: postgres:16-alpine
+    container_name: netcode_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB:       netcode_academy
+      POSTGRES_USER:     lms_user
+      POSTGRES_PASSWORD: lms_password_2024
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lms_user -d netcode_academy"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---- PHP + Apache web server ---------------------------------------------
+  web:
+    build: .
+    container_name: netcode_web
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST:     db
+      DB_PORT:     5432
+      DB_NAME:     netcode_academy
+      DB_USER:     lms_user
+      DB_PASS:     lms_password_2024
+      BASE_URL:    http://localhost:8080
+    volumes:
+      - ./public:/var/www/html:ro
+      - ./api:/var/www/api:ro
+      - ./config:/var/www/config:ro
+    ports:
+      - "8080:80"
+
+volumes:
+  postgres_data:
